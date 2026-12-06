@@ -101,6 +101,7 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
   let businesses: AnyRow[] = [];
   let totalCount = 0;
   let claims: AnyRow[] = [];
+  let crossSiteMatches: Array<{ siteId: string; siteSlug: string; siteName: string; count: number }> = [];
 
   if (tab === 'claims') {
     // Fetch pending claims
@@ -112,47 +113,125 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
       .limit(50);
     claims = (rawClaims || []) as AnyRow[];
   } else {
-    // Build businesses query — filter by site_id directly
-    let query = supabase
-      .from('businesses')
-      .select('*', { count: 'exact' })
-      .eq('site_id', ctx.siteId)
-      .order('created_at', { ascending: false });
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
 
-    if (tab === 'featured') query = query.eq('is_featured', true);
-    if (statusFilter) query = query.eq('status', statusFilter);
-    if (verificationFilter) query = query.eq('verification_status', verificationFilter);
-    if (planFilter) query = query.eq('current_plan', planFilter);
+    const applyBusinessFilters = (q: AnyRow) => {
+      let query = q.eq('site_id', ctx.siteId);
+      if (tab === 'featured') query = query.eq('is_featured', true);
+      if (statusFilter) query = query.eq('status', statusFilter);
+      if (verificationFilter) query = query.eq('verification_status', verificationFilter);
+      if (planFilter) query = query.eq('current_plan', planFilter);
+      return query;
+    };
 
     // Category filter
     const filterCatSlug = subFilter || catFilter;
     if (filterCatSlug) {
       const matchedCat = allCats.find((c: AnyRow) => c.slug === filterCatSlug);
       if (matchedCat) {
-        const filterCatIds = [matchedCat.id];
+        const filterCatIds: string[] = [matchedCat.id];
         if (!matchedCat.parent_id) {
-          filterCatIds.push(...allCats.filter((c: AnyRow) => c.parent_id === matchedCat.id).map((c: AnyRow) => c.id));
+          filterCatIds.push(
+            ...allCats.filter((c: AnyRow) => c.parent_id === matchedCat.id).map((c: AnyRow) => c.id)
+          );
         }
         const { data: bizCatRows } = await supabase
           .from('business_categories')
           .select('business_id')
           .in('category_id', filterCatIds)
           .limit(10000);
-        const bizIds = (bizCatRows || []).map((r: AnyRow) => r.business_id);
-        if (bizIds.length > 0) {
-          query = query.in('id', bizIds);
+        const bizIds = Array.from(
+          new Set((bizCatRows || []).map((r: AnyRow) => String(r.business_id || '')).filter(Boolean))
+        );
+
+        if (bizIds.length === 0) {
+          businesses = [];
+          totalCount = 0;
         } else {
-          query = query.in('id', ['00000000-0000-0000-0000-000000000000']);
+          // Avoid oversized `in (...)` query URLs by chunking IDs.
+          const chunkSize = 200;
+          const merged: AnyRow[] = [];
+          for (let i = 0; i < bizIds.length; i += chunkSize) {
+            const chunk = bizIds.slice(i, i + chunkSize);
+            const chunkQuery = applyBusinessFilters(
+              supabase
+                .from('businesses')
+                .select('*')
+                .in('id', chunk)
+            );
+            const { data: rawChunkRows } = await chunkQuery;
+            if (rawChunkRows?.length) merged.push(...(rawChunkRows as AnyRow[]));
+          }
+
+          merged.sort(
+            (a, b) =>
+              new Date(String(b.created_at || 0)).getTime() -
+              new Date(String(a.created_at || 0)).getTime()
+          );
+
+          totalCount = merged.length;
+          businesses = merged.slice(from, to + 1);
+
+          // If current site is empty, surface where matching data exists.
+          if (totalCount === 0) {
+            const siteCounts = new Map<string, number>();
+            for (let i = 0; i < bizIds.length; i += chunkSize) {
+              const chunk = bizIds.slice(i, i + chunkSize);
+              const { data: siteHintRows } = await supabase
+                .from('businesses')
+                .select('site_id')
+                .in('id', chunk);
+              for (const row of (siteHintRows || []) as AnyRow[]) {
+                const sid = String(row.site_id || '');
+                if (!sid) continue;
+                siteCounts.set(sid, (siteCounts.get(sid) || 0) + 1);
+              }
+            }
+
+            const otherSiteIds = Array.from(siteCounts.keys()).filter((sid) => sid !== ctx.siteId);
+            if (otherSiteIds.length > 0) {
+              const { data: rawSites } = await supabase
+                .from('sites')
+                .select('id, slug, name')
+                .in('id', otherSiteIds);
+              const siteRows = (rawSites || []) as AnyRow[];
+              crossSiteMatches = siteRows
+                .map((site) => ({
+                  siteId: String(site.id || ''),
+                  siteSlug: String(site.slug || ''),
+                  siteName: String(site.name || site.slug || ''),
+                  count: siteCounts.get(String(site.id || '')) || 0,
+                }))
+                .filter((site) => site.siteId && site.siteSlug && site.count > 0)
+                .sort((a, b) => b.count - a.count);
+            }
+          }
         }
+      } else {
+        let query = applyBusinessFilters(
+          supabase
+            .from('businesses')
+            .select('*', { count: 'exact' })
+            .order('created_at', { ascending: false })
+        );
+        query = query.range(from, to);
+        const { data: rawBusinesses, count } = await query;
+        businesses = (rawBusinesses || []) as AnyRow[];
+        totalCount = count ?? businesses.length;
       }
+    } else {
+      let query = applyBusinessFilters(
+        supabase
+          .from('businesses')
+          .select('*', { count: 'exact' })
+          .order('created_at', { ascending: false })
+      );
+      query = query.range(from, to);
+      const { data: rawBusinesses, count } = await query;
+      businesses = (rawBusinesses || []) as AnyRow[];
+      totalCount = count ?? businesses.length;
     }
-
-    const from = (page - 1) * pageSize;
-    query = query.range(from, from + pageSize - 1);
-
-    const { data: rawBusinesses, count } = await query;
-    businesses = (rawBusinesses || []) as AnyRow[];
-    totalCount = count ?? businesses.length;
   }
 
   // Fetch categories for displayed businesses (show all, not just primary)
@@ -325,6 +404,24 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
           <div className="bg-bg-card border border-border rounded-xl p-12 text-center">
             <p className="text-text-muted">No business data available</p>
             <p className="text-sm text-text-muted mt-1">Change filters or create a new business</p>
+            {crossSiteMatches.length > 0 && (
+              <div className="mt-4 space-y-2">
+                <p className="text-sm text-amber-700">
+                  This filter has results in other sites. Click to switch:
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {crossSiteMatches.slice(0, 4).map((site) => (
+                    <Link
+                      key={site.siteId}
+                      href={filterUrl({ region: site.siteSlug, locale: ctx.locale, page: '' })}
+                      className="px-3 py-1.5 text-xs font-medium rounded-md border border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 transition-colors"
+                    >
+                      Switch to {site.siteName} ({site.count})
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <BusinessesTable businesses={businesses} siteParams={baseParams.toString()} categoryMap={bizCategoryMap} />
@@ -334,7 +431,9 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
         {tab !== 'claims' && (
           <div className="flex items-center justify-between text-sm text-text-muted">
             <span>
-              Showing {from + 1}-{Math.min(from + businesses.length, totalCount)} of {totalCount}
+              {totalCount === 0
+                ? 'Showing 0 of 0'
+                : `Showing ${from + 1}-${Math.min(from + businesses.length, totalCount)} of ${totalCount}`}
             </span>
             <div className="flex items-center gap-2">
               {page > 1 && (

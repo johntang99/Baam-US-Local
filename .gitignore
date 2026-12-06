@@ -32,3 +32,6 @@ next-env.d.ts
 
 # vercel
 .vercel
+
+# generated data dumps from scripts/
+scripts/output/

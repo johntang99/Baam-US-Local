@@ -5,12 +5,16 @@ The English-language community platform for Middletown, NY and the surrounding O
 ## Quick Start
 
 ```bash
-# From monorepo root
-npm run dev:english
-
-# Or from this directory
-npm run dev
+# This folder is standalone (no longer inside baam-local/apps).
+npm install
+npm run dev        # http://localhost:6001
 ```
+
+Shares the Supabase database with the Chinese site (baam-local), but no code.
+Database migrations live in baam-local/supabase. English-only data scripts are
+in scripts/ here; run them from this folder (they read .env.local).
+The property-tax engine is a copy of baam-local/apps/web/src/lib/property-tax-engine.ts;
+refresh it with `npm run sync:property-tax` from baam-local.
 
 
 lsof -ti:6001 | xargs kill -9
