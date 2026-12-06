@@ -381,7 +381,15 @@ export function HelperChat({ initialQuery }: HelperChatProps) {
       window.history.replaceState({}, '', url.toString());
     }
 
-    const result = await askHelper(query, nextHistory);
+    // The call itself can reject (network drop, or a tab opened before a redeploy
+    // whose server action no longer exists) — never leave the spinner running.
+    let result: Awaited<ReturnType<typeof askHelper>>;
+    try {
+      result = await askHelper(query, nextHistory);
+    } catch (err) {
+      console.error('[Helper] request failed', err);
+      result = { error: 'Helper could not be reached. Please refresh the page and try again.' };
+    }
     if (result.error || !result.data) {
       setMessages((prev) => [...prev, { id: `a-err-${Date.now()}`, role: 'assistant', content: result.error || 'Helper is temporarily unavailable.' }]);
       setLoading(false);

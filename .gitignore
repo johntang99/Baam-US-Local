@@ -35,3 +35,4 @@ next-env.d.ts
 
 # generated data dumps from scripts/
 scripts/output/
+.env*
