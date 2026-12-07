@@ -56,7 +56,7 @@ export default async function AdminForumPage({ searchParams }: Props) {
   // Fetch board/category names for display
   const { data: rawBoards } = await supabase
     .from('categories_forum')
-    .select('id, name_zh, name_en, slug, description, site_scope')
+    .select('id, name_zh, name_en, slug, icon, site_scope')
     .eq('site_scope', siteScope)
     .order('sort_order', { ascending: true });
   const boards = (rawBoards || []) as AnyRow[];
