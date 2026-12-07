@@ -138,6 +138,8 @@ export default function BusinessForm({
   const [verificationStatus, setVerificationStatus] = useState(business?.verification_status || 'unverified');
   const [currentPlan, setCurrentPlan] = useState(business?.current_plan || 'free');
   const [isFeatured, setIsFeatured] = useState(business?.is_featured || false);
+  // Public visibility (is_active): the site only lists businesses with is_active = true
+  const [isActive, setIsActive] = useState(business ? business.is_active !== false : true);
 
   // Compute total_score preview (same formula as DB: 6×Rating + 3×[log(Reviews+2)×2] + 1×P_score)
   const avgRating = business?.avg_rating ? Number(business.avg_rating) : 0;
@@ -200,6 +202,7 @@ export default function BusinessForm({
     fd.set('verification_status', verificationStatus);
     fd.set('current_plan', currentPlan);
     fd.set('is_featured', isFeatured ? 'true' : 'false');
+    fd.set('is_active', isActive ? 'true' : 'false');
     fd.set('p_score', String(pScore));
     // Send all category ids as JSON array — for each pair, use child if selected, otherwise parent
     const categoryIds = categoryPairs
@@ -614,6 +617,22 @@ export default function BusinessForm({
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
               Add another category
             </button>
+          </div>
+
+          {/* Visibility on the public site */}
+          <div className={`bg-bg-card border rounded-xl p-5 ${isActive ? 'border-border' : 'border-amber-300'}`}>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+                className="rounded border-border"
+              />
+              <span className="text-sm font-medium">Show on website</span>
+            </label>
+            {!isActive && (
+              <p className="text-xs text-amber-700 mt-2">Hidden: this business does not appear in listings, search, the map or Helper answers.</p>
+            )}
           </div>
 
           {/* Is Featured */}

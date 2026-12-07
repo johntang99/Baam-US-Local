@@ -72,6 +72,66 @@ function detectTypeByPattern(query: string, history: HelperMessage[]): AnswerTyp
   return null;
 }
 
+// ─── Layer 0: References to an earlier answer ──────────────────
+// "tell me more about the first one", "hours of #2", "the last one" → the business at
+// that position in the previous assistant answer (its business links are in rank order).
+
+const ORDINAL_WORDS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+const REF_NOUN = '(?:one|option|place|pick|result|business|listing|spot|restaurant)';
+
+function businessSlugsIn(content: string): string[] {
+  const slugs: string[] = [];
+  for (const m of content.matchAll(/\[[^\]]+\]\(\/en\/businesses\/([a-z0-9-]+)\)/gi)) {
+    if (!slugs.includes(m[1])) slugs.push(m[1]);
+  }
+  return slugs;
+}
+
+export function referencedBusinessSlug(query: string, history: HelperMessage[]): string | null {
+  const answers = history.filter((m) => m.role === 'assistant' && m.content).reverse();
+  if (answers.length === 0) return null;
+  // "the second one" points at the latest list, even after a follow-up about one of its items
+  const listSlugs = answers.map((m) => businessSlugsIn(m.content)).find((s) => s.length > 1) || [];
+  const latestSlugs = businessSlugsIn(answers[0].content);
+
+  const q = query.toLowerCase();
+  const words = ORDINAL_WORDS.join('|');
+  const ord =
+    q.match(new RegExp(`\\b(${words}|last) ${REF_NOUN}\\b`)) ||
+    q.match(new RegExp(`\\bthe (${words}|last)\\b(?! (?:time|step|thing|day|week|month|year))`));
+  const num =
+    q.match(/(?:#|\bnumber |\bno\.? ?)(\d{1,2})\b/) ||
+    q.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th) ${REF_NOUN}\\b`));
+
+  let idx: number | null = null;
+  if (ord) idx = ord[1] === 'last' ? listSlugs.length - 1 : ORDINAL_WORDS.indexOf(ord[1]);
+  else if (num) idx = parseInt(num[1], 10) - 1;
+  if (idx !== null) return idx >= 0 && idx < listSlugs.length ? listSlugs[idx] : null;
+
+  // "is that place open late" → only when the latest answer was about exactly one business
+  if (latestSlugs.length === 1 && new RegExp(`\\b(?:that|this) ${REF_NOUN}\\b`).test(q)) return latestSlugs[0];
+  return null;
+}
+
+const BUSINESS_RESULT_COLUMNS = 'id, slug, display_name, short_desc_en, avg_rating, review_count, phone, address_full, total_score, ai_tags, latitude, longitude';
+
+function toBusinessResult(b: AnyRow): BusinessResult {
+  return {
+    id: b.id,
+    slug: b.slug,
+    display_name: b.display_name,
+    short_desc_en: b.short_desc_en || '',
+    avg_rating: b.avg_rating,
+    review_count: b.review_count,
+    phone: b.phone,
+    address_full: b.address_full,
+    total_score: b.total_score || 0,
+    ai_tags: b.ai_tags || [],
+    latitude: b.latitude || null,
+    longitude: b.longitude || null,
+  };
+}
+
 // ─── Layer 2: AI Classification ─────────────────────────────────
 
 async function classifyWithAI(
@@ -164,7 +224,7 @@ async function findBusinessByName(
   // Try matching on display_name — with and without apostrophes
   const { data, error: dbError } = await supabase
     .from('businesses')
-    .select('id, slug, display_name, short_desc_en, avg_rating, review_count, phone, address_full, total_score, ai_tags, latitude, longitude')
+    .select(BUSINESS_RESULT_COLUMNS)
     .eq('is_active', true)
     .eq('site_id', siteId)
     .or(`display_name.ilike.%${baseSearch}%,display_name.ilike.%${fuzzyPattern}%`)
@@ -179,20 +239,7 @@ async function findBusinessByName(
     (Number(b.total_score) || 0) - (Number(a.total_score) || 0)
   )[0];
 
-  return {
-    id: best.id,
-    slug: best.slug,
-    display_name: best.display_name,
-    short_desc_en: best.short_desc_en || '',
-    avg_rating: best.avg_rating,
-    review_count: best.review_count,
-    phone: best.phone,
-    address_full: best.address_full,
-    total_score: best.total_score || 0,
-    ai_tags: best.ai_tags || [],
-    latitude: best.latitude || null,
-    longitude: best.longitude || null,
-  };
+  return toBusinessResult(best);
 }
 
 async function matchCategory(
@@ -325,6 +372,21 @@ export async function allocateAnswerType(
     singleBusiness: null,
     comparisonPair: null,
   };
+
+  // ─── Layer 0: "the first one" etc. → that business from the previous answer ───
+  const refSlug = referencedBusinessSlug(query, history);
+  if (refSlug) {
+    const { data: refBiz } = await supabase
+      .from('businesses')
+      .select(BUSINESS_RESULT_COLUMNS)
+      .eq('site_id', siteId)
+      .eq('is_active', true)
+      .eq('slug', refSlug)
+      .maybeSingle();
+    if (refBiz) {
+      return { ...emptyResult, type: 'business-lookup', singleBusiness: toBusinessResult(refBiz as AnyRow) };
+    }
+  }
 
   // ─── Layer 1: Pattern match ───
   let type = detectTypeByPattern(query, history);

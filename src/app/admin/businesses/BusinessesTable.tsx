@@ -90,6 +90,9 @@ export default function BusinessesTable({ businesses, siteParams = '', categoryM
                 </td>
                 <td>
                   <span className={`${sb.cls} text-xs`}>{sb.label}</span>
+                  {biz.is_active === false && (
+                    <span className="badge badge-yellow text-xs ml-1" title="Not shown on the public site">Hidden</span>
+                  )}
                 </td>
                 <td>
                   <span className={`${vb.cls} text-xs`}>{vb.label}</span>

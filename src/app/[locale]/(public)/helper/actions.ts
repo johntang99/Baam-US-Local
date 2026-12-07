@@ -8,6 +8,7 @@ import { allocateAnswerType } from '@/lib/helper/allocator';
 import { fetchCategoryBusinesses, fetchRelatedContent, detectTownRegionId, findCategoryId, fetchCommunityContent, fetchNewsAndEvents, expandKeywordsFromSearchTerms } from '@/lib/helper/data';
 import { buildBusinessRecommendation, buildBusinessLookup, buildGuideAnswer, buildInfoLookup, buildMixedAnswer, buildNoMatch, buildCommunityAnswer, buildNewsEventsAnswer, buildComparisonAnswer } from '@/lib/helper/builders';
 // Helper types used inline below
+type BusinessHours = Record<string, { open: string; close: string }>;
 
 
 function getQuickReplies(
@@ -171,6 +172,16 @@ export async function askHelper(
 
     // ─── Type 9: Specific Business Lookup ────────────────
     if (alloc.type === 'business-lookup') {
+      if (alloc.singleBusiness) {
+        const { data: loc } = await supabase
+          .from('business_locations')
+          .select('hours_json')
+          .eq('business_id', alloc.singleBusiness.id)
+          .not('hours_json', 'is', null)
+          .limit(1)
+          .maybeSingle();
+        alloc.singleBusiness.hours = (loc as { hours_json?: BusinessHours } | null)?.hours_json || null;
+      }
       const { answer, sources } = buildBusinessLookup(alloc, query);
       // Single business → show on map if it has coordinates
       const singleBiz = alloc.singleBusiness;

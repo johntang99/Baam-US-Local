@@ -29,6 +29,8 @@ export interface BusinessResult {
   ai_tags: string[];
   latitude?: number | null;
   longitude?: number | null;
+  /** Weekly hours from business_locations.hours_json ({ mon: { open: '11:00', close: '22:00' }, ... }); missing day = closed */
+  hours?: Record<string, { open: string; close: string }> | null;
 }
 
 export interface ContentItem {

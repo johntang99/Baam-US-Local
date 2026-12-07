@@ -24,6 +24,12 @@ const statusOptions = [
   { key: 'claimed', label: 'Claimed' },
 ];
 
+const visibilityOptions = [
+  { key: '', label: 'All' },
+  { key: 'shown', label: 'Shown on site' },
+  { key: 'hidden', label: 'Hidden' },
+];
+
 const verificationOptions = [
   { key: '', label: 'All Verification' },
   { key: 'verified', label: 'Verified' },
@@ -53,6 +59,7 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
   const planFilter = typeof params.plan === 'string' ? params.plan : '';
   const catFilter = typeof params.cat === 'string' ? params.cat : '';
   const subFilter = typeof params.sub === 'string' ? params.sub : '';
+  const visibilityFilter = typeof params.visibility === 'string' ? params.visibility : '';
 
   // Fetch business categories for filter
   const { data: rawCats } = await supabase
@@ -76,6 +83,13 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
     .select('*', { count: 'exact', head: true })
     .eq('status', 'pending');
 
+  // Shown/hidden counts for the visibility filter (site only, other filters ignored)
+  const [{ count: shownCount }, { count: hiddenCount }] = await Promise.all([
+    supabase.from('businesses').select('id', { count: 'exact', head: true }).eq('site_id', ctx.siteId).eq('is_active', true),
+    supabase.from('businesses').select('id', { count: 'exact', head: true }).eq('site_id', ctx.siteId).eq('is_active', false),
+  ]);
+  const visibilityCounts: Record<string, number> = { '': (shownCount || 0) + (hiddenCount || 0), shown: shownCount || 0, hidden: hiddenCount || 0 };
+
   // Build base URL for filter links
   const baseParams = new URLSearchParams();
   if (params.region) baseParams.set('region', String(params.region));
@@ -94,6 +108,7 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
     if (!('plan' in overrides) && planFilter) p.set('plan', planFilter);
     if (!('cat' in overrides) && catFilter) p.set('cat', catFilter);
     if (!('sub' in overrides) && subFilter) p.set('sub', subFilter);
+    if (!('visibility' in overrides) && visibilityFilter) p.set('visibility', visibilityFilter);
     return `/admin/businesses?${p.toString()}`;
   }
 
@@ -122,6 +137,8 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
       if (statusFilter) query = query.eq('status', statusFilter);
       if (verificationFilter) query = query.eq('verification_status', verificationFilter);
       if (planFilter) query = query.eq('current_plan', planFilter);
+      if (visibilityFilter === 'shown') query = query.eq('is_active', true);
+      if (visibilityFilter === 'hidden') query = query.eq('is_active', false);
       return query;
     };
 
@@ -276,7 +293,7 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
           {mainTabs.map((t) => (
             <Link
               key={t.key}
-              href={filterUrl({ tab: t.key === 'all' ? '' : t.key, status: '', verification: '', plan: '', page: '' })}
+              href={filterUrl({ tab: t.key === 'all' ? '' : t.key, status: '', verification: '', plan: '', visibility: '', page: '' })}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                 tab === t.key
                   ? 'bg-bg-card text-text shadow-sm'
@@ -307,6 +324,23 @@ export default async function AdminBusinessesPage({ searchParams }: Props) {
                   }`}
                 >
                   {opt.label}
+                </Link>
+              ))}
+            </div>
+
+            {/* Visibility filter (public site shows only is_active businesses) */}
+            <div className="flex items-center gap-1">
+              {visibilityOptions.map((opt) => (
+                <Link
+                  key={opt.key}
+                  href={filterUrl({ visibility: opt.key, page: '' })}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
+                    visibilityFilter === opt.key
+                      ? 'border-primary text-primary bg-primary/5'
+                      : 'border-border text-text-muted hover:text-text'
+                  }`}
+                >
+                  {opt.label} ({visibilityCounts[opt.key].toLocaleString()})
                 </Link>
               ))}
             </div>

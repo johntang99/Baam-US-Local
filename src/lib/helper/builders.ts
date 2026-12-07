@@ -5,7 +5,7 @@
  * All layout structure is controlled by ./layout.ts
  */
 
-import type { AllocationResult, HelperSource, EventItem } from './types';
+import type { AllocationResult, BusinessResult, HelperSource, EventItem } from './types';
 import {
   section, divider, closingCta, joinSections,
   businessTable, comparisonTable, eventsTable,
@@ -69,6 +69,25 @@ export function buildBusinessRecommendation(alloc: AllocationResult): BuildResul
 
 // ─── Type 9: Specific Business Lookup ───────────────────────
 
+const HOUR_DAYS: [string, string][] = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
+
+function clock(t: string): string {
+  const [h, m] = t.split(':').map(Number);
+  if (Number.isNaN(h)) return t;
+  const hour = ((h + 11) % 12) + 1;
+  return `${hour}:${String(m || 0).padStart(2, '0')} ${h < 12 || h === 24 ? 'AM' : 'PM'}`;
+}
+
+/** Weekly hours as a table; missing days are closed. Null when no hours are stored. */
+function hoursTable(hours: BusinessResult['hours']): string | null {
+  if (!hours || typeof hours !== 'object' || Object.keys(hours).length === 0) return null;
+  const rows = HOUR_DAYS.map(([k, label]) => {
+    const d = hours[k];
+    return `| ${label} | ${d?.open && d?.close ? `${clock(d.open)} – ${clock(d.close)}` : 'Closed'} |`;
+  });
+  return ['| Day | Hours |', '| --- | --- |', ...rows].join('\n');
+}
+
 export function buildBusinessLookup(alloc: AllocationResult, query: string): BuildResult {
   const biz = alloc.singleBusiness;
   if (!biz) return { answer: 'Sorry, I could not find that business.', sources: [] };
@@ -96,7 +115,13 @@ export function buildBusinessLookup(alloc: AllocationResult, query: string): Bui
   const contextual: string[] = [];
   if (asksHours) {
     contextual.push(section('🕐', 'Hours'));
-    contextual.push(`I don't have exact hours in my database — I'd recommend calling **${biz.phone || 'them'}** directly or checking their Google listing for today's hours.`);
+    const table = hoursTable(biz.hours);
+    if (table) {
+      contextual.push(table);
+      contextual.push(`_Hours can change on holidays — call ${biz.phone ? `**${biz.phone}**` : 'ahead'} to confirm._`);
+    } else {
+      contextual.push(`I don't have exact hours in my database — I'd recommend calling **${biz.phone || 'them'}** directly or checking their Google listing for today's hours.`);
+    }
   }
   if (asksPhone && biz.phone) {
     contextual.push(section('📞', 'Contact'));
