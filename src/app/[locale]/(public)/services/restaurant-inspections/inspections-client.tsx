@@ -239,7 +239,7 @@ export function InspectionsClient() {
                 return (
                   <a
                     key={r.camis}
-                    href={`/zh/services/restaurant-inspections/${r.camis}`}
+                    href={`/en/services/restaurant-inspections/${r.camis}`}
                     className="flex items-start gap-4 bg-white border border-gray-200 rounded-xl p-4 hover:border-primary/30 hover:shadow-md transition group"
                   >
                     {/* Grade Badge */}

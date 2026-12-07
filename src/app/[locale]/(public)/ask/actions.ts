@@ -667,6 +667,7 @@ ${lastAssistant ? `Previous assistant reply: "${lastAssistant}"` : '(no conversa
       .eq('site_id', site.id)
       .eq('status', 'published')
       .in('region_id', regionIds)
+      .gte('start_at', new Date().toISOString())
       .or(buildOr(['title_en', 'summary_en', 'venue_name']))
       .order('start_at', { ascending: true })
       .limit(3),

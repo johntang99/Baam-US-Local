@@ -78,7 +78,7 @@ export function AuthModal({ isOpen, onClose, defaultTab = 'login' }: AuthModalPr
     setLoading(true);
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/zh/settings`,
+      redirectTo: `${window.location.origin}/auth/callback?next=/en/settings`,
     });
 
     if (error) {

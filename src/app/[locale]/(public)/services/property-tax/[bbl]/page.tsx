@@ -1,4 +1,5 @@
 import { Link } from '@/lib/i18n/routing';
+import { siteUrl } from '@/lib/site-url';
 import { notFound } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import type { Metadata } from 'next';
@@ -29,7 +30,7 @@ function formatMoney(amount: number): string {
 }
 
 async function fetchProperty(bbl: string, county?: string, municipality?: string) {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:6001';
+  const baseUrl = siteUrl();
   const params = new URLSearchParams({ bbl });
   if (county) params.set('county', county);
   if (municipality) params.set('municipality', municipality);

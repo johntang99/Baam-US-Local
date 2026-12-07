@@ -751,7 +751,7 @@ export default function ArticleForm({ article, categories, regions, businesses =
                 <div className="flex items-center gap-3 text-xs text-gray-400 mb-6 pb-6 border-b border-gray-100">
                   <span>Baam Editorial</span>
                   <span>·</span>
-                  <span>{new Date().toLocaleDateString('en-US')}</span>
+                  <span>{new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York' })}</span>
                   {aiSummaryZh && <span>·</span>}
                   {aiSummaryZh && <span className="text-blue-500">AI Assisted</span>}
                 </div>

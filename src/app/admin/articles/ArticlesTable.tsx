@@ -172,7 +172,7 @@ export default function ArticlesTable({ articles, regionNameMap, siteParams = ''
                   </td>
                   <td className="text-sm text-text-muted">—</td>
                   <td className="text-sm text-text-muted">
-                    {a.published_at ? new Date(a.published_at).toLocaleDateString('en-US') : '—'}
+                    {a.published_at ? new Date(a.published_at).toLocaleDateString('en-US', { timeZone: 'America/New_York' }) : '—'}
                   </td>
                   <td className="flex items-center gap-2">
                     <Link

@@ -46,8 +46,8 @@ export default async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(enPath, request.url));
   }
 
-  // ─── Admin & API routes ──────────────────────────────────────────
-  if (pathname.startsWith('/admin') || pathname.startsWith('/api')) {
+  // ─── Admin, API & auth callback routes (no locale prefix) ────────
+  if (pathname.startsWith('/admin') || pathname.startsWith('/api') || pathname.startsWith('/auth/')) {
     const response = NextResponse.next({
       request: {
         headers: new Headers(request.headers),

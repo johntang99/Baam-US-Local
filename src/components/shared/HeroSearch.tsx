@@ -37,7 +37,11 @@ export default function HeroSearch({ placeholder }: HeroSearchProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
-  const isSupported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+  // Detected after mount so the server HTML and the first client render match
+  const [isSupported, setIsSupported] = useState(false);
+  useEffect(() => {
+    setIsSupported('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+  }, []);
 
   // Close menu on outside click
   useEffect(() => {

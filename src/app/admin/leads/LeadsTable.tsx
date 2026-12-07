@@ -103,7 +103,7 @@ export default function LeadsTable({ leads }: LeadsTableProps) {
                       </select>
                     </td>
                     <td className="text-text-muted text-sm">
-                      {lead.created_at ? new Date(lead.created_at).toLocaleDateString('en-US') : '—'}
+                      {lead.created_at ? new Date(lead.created_at).toLocaleDateString('en-US', { timeZone: 'America/New_York' }) : '—'}
                     </td>
                     <td>
                       <button

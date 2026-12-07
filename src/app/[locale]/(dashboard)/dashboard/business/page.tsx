@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default async function BusinessDashboardPage() {
   const user = await getCurrentUser().catch(() => null);
-  if (!user) redirect('/zh?auth=required&redirect=/dashboard/business');
+  if (!user) redirect('/en?auth=required&redirect=/dashboard/business');
   const site = await getCurrentSite();
 
   const supabase = await createClient();

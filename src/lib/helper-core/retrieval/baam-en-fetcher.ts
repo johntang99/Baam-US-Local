@@ -370,7 +370,9 @@ async function searchEvents(
     .eq('site_id', siteId)
     .eq('status', 'published')
     .in('region_id', regionIds)
+    .gte('start_at', new Date().toISOString())
     .or(buildOr(keywords, ['title_en', 'summary_en', 'venue_name']))
+    .order('start_at', { ascending: true })
     .limit(6);
 
   return ((data || []) as AnyRow[]).map((e) => ({

@@ -87,7 +87,7 @@ export default async function HomePage() {
     // Businesses: use site_id directly — simple and fast
     supabase.from('businesses').select('*').eq('site_id', site.id).eq('is_active', true).eq('status', 'active').not('avg_rating', 'is', null).order('is_featured', { ascending: false }).order('total_score', { ascending: false, nullsFirst: false }).limit(6),
     withRegion(supabase.from('forum_threads').select('*').eq('site_id', site.id).eq('status', 'published')).order('reply_count', { ascending: false }).limit(5),
-    withRegion(supabase.from('events').select('*').eq('site_id', site.id).eq('status', 'published')).order('start_at', { ascending: true }).limit(4),
+    withRegion(supabase.from('events').select('*').eq('site_id', site.id).eq('status', 'published')).gte('start_at', new Date().toISOString()).order('start_at', { ascending: true }).limit(4),
     supabase.from('categories_forum').select('id, slug, name_zh, name_en').eq('site_scope', 'en'),
   ]);
 
@@ -203,9 +203,9 @@ export default async function HomePage() {
                     <div className="p-4">
                       {startDate && (
                         <p className="text-xs text-primary font-semibold mb-1">
-                          {startDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                          {startDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/New_York' })}
                           {' · '}
-                          {startDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+                          {startDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/New_York' })}
                         </p>
                       )}
                       <h3 className="font-semibold text-sm mb-1 line-clamp-2 group-hover:text-primary transition-colors">{e.title_en || e.title_zh}</h3>

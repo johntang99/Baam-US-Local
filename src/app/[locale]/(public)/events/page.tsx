@@ -19,10 +19,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const dateTabs = [
+  { key: 'all', label: 'Upcoming' },
   { key: 'week', label: 'This Week' },
   { key: 'month', label: 'This Month' },
-  { key: 'all', label: 'All' },
+  { key: 'past', label: 'Past' },
 ];
+
+const TZ = 'America/New_York';
 
 interface Props {
   searchParams: Promise<{ page?: string; period?: string; price?: string }>;
@@ -31,7 +34,8 @@ interface Props {
 export default async function EventsListPage({ searchParams }: Props) {
   const sp = await searchParams;
   const currentPage = Math.max(1, parseInt(sp.page || '1', 10));
-  const period = sp.period || 'all';
+  const period = ['week', 'month', 'past'].includes(sp.period || '') ? (sp.period as string) : 'all';
+  const isPast = period === 'past';
   const priceFilter = sp.price || '';
 
   const supabase = await createClient();
@@ -56,6 +60,10 @@ export default async function EventsListPage({ searchParams }: Props) {
     countQuery = countQuery.gte('start_at', now.toISOString()).lte('start_at', weekEnd.toISOString());
   } else if (period === 'month') {
     countQuery = countQuery.gte('start_at', now.toISOString()).lte('start_at', monthEnd.toISOString());
+  } else if (isPast) {
+    countQuery = countQuery.lt('start_at', now.toISOString());
+  } else {
+    countQuery = countQuery.gte('start_at', now.toISOString());
   }
 
   if (priceFilter === 'free') countQuery = countQuery.eq('is_free', true);
@@ -76,13 +84,17 @@ export default async function EventsListPage({ searchParams }: Props) {
     dataQuery = dataQuery.gte('start_at', now.toISOString()).lte('start_at', weekEnd.toISOString());
   } else if (period === 'month') {
     dataQuery = dataQuery.gte('start_at', now.toISOString()).lte('start_at', monthEnd.toISOString());
+  } else if (isPast) {
+    dataQuery = dataQuery.lt('start_at', now.toISOString());
+  } else {
+    dataQuery = dataQuery.gte('start_at', now.toISOString());
   }
 
   if (priceFilter === 'free') dataQuery = dataQuery.eq('is_free', true);
   if (priceFilter === 'paid') dataQuery = dataQuery.eq('is_free', false);
 
   const { data: rawEvents, error } = await dataQuery
-    .order('start_at', { ascending: true })
+    .order('start_at', { ascending: !isPast })
     .range(from, from + PAGE_SIZE - 1);
 
   const events = (rawEvents || []) as AnyRow[];
@@ -162,16 +174,23 @@ export default async function EventsListPage({ searchParams }: Props) {
         ) : events.length === 0 ? (
           <div className="py-12 text-center">
             <p className="text-4xl mb-4">🎉</p>
-            <p className="text-text-secondary">No events yet</p>
-            <p className="text-text-muted text-sm mt-1">Events will appear here</p>
+            <p className="text-text-secondary">{isPast ? 'No past events' : 'No upcoming events right now'}</p>
+            {!isPast && (
+              <p className="text-text-muted text-sm mt-1">
+                New events will appear here.{' '}
+                <Link href="/events?period=past" className="text-primary hover:underline">See past events</Link>
+              </p>
+            )}
           </div>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {events.map((event) => {
               const startDate = event.start_at ? new Date(event.start_at) : null;
-              const month = startDate ? startDate.toLocaleDateString('en-US', { month: 'short' }) : '';
-              const day = startDate ? startDate.getDate() : '';
-              const timeStr = startDate ? startDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '';
+              const month = startDate ? startDate.toLocaleDateString('en-US', { month: 'short', timeZone: TZ }) : '';
+              const day = startDate ? startDate.toLocaleDateString('en-US', { day: 'numeric', timeZone: TZ }) : '';
+              const year = startDate ? startDate.toLocaleDateString('en-US', { year: 'numeric', timeZone: TZ }) : '';
+              const timeStr = startDate ? startDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: TZ }) : '';
+              const eventPast = startDate ? startDate < now : false;
               const isFree = event.is_free || event.price === 0;
 
               return (
@@ -180,8 +199,12 @@ export default async function EventsListPage({ searchParams }: Props) {
                     <div className="absolute top-3 left-3 bg-white rounded-lg shadow-sm px-2.5 py-1.5 text-center">
                       <p className="text-xs text-text-muted leading-tight uppercase">{month}</p>
                       <p className="text-lg text-primary font-semibold leading-tight">{day}</p>
+                      {eventPast && <p className="text-[10px] text-text-muted leading-tight">{year}</p>}
                     </div>
-                    <div className="absolute top-3 right-3">
+                    <div className="absolute top-3 right-3 flex gap-1">
+                      {eventPast && (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-600">Past</span>
+                      )}
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${isFree ? 'bg-green-100 text-green-700' : 'bg-purple-100 text-purple-700'}`}>
                         {isFree ? 'Free' : 'Paid'}
                       </span>

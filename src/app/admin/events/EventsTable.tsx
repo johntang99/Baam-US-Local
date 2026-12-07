@@ -73,6 +73,7 @@ export default function EventsTable({ events, siteParams }: EventsTableProps) {
                           day: '2-digit',
                           hour: '2-digit',
                           minute: '2-digit',
+                          timeZone: 'America/New_York',
                         })
                       : '—'}
                   </td>

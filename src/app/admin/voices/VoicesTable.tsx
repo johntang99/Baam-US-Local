@@ -115,7 +115,7 @@ export default function VoicesTable({ tab, profiles, applicationProfiles, featur
                   </td>
                   <td className="text-sm text-text-muted">{profile.region_id ? profile.region_id.slice(0, 8) : '—'}</td>
                   <td className="text-sm text-text-muted">
-                    {profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-US') : '—'}
+                    {profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-US', { timeZone: 'America/New_York' }) : '—'}
                   </td>
                   <td className="flex items-center gap-2">
                     <button

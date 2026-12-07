@@ -20,7 +20,7 @@ export async function requireAdmin() {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect('/zh?auth=required&redirect=/admin');
+    redirect('/en?auth=required&redirect=/admin');
   }
 
   // Check by email
@@ -46,5 +46,5 @@ export async function requireAdmin() {
   }
 
   // Not admin - redirect to homepage
-  redirect('/zh?error=unauthorized');
+  redirect('/en?error=unauthorized');
 }

@@ -188,7 +188,7 @@ export function ClaimsTable({ claims }: ClaimsTableProps) {
               <td className="text-sm font-medium">{claim.business_id?.slice(0, 8) || '--'}</td>
               <td className="text-sm text-text-muted">{claim.user_id?.slice(0, 8) || '--'}</td>
               <td className="text-sm text-text-muted">
-                {claim.created_at ? new Date(claim.created_at).toLocaleDateString('en-US') : '--'}
+                {claim.created_at ? new Date(claim.created_at).toLocaleDateString('en-US', { timeZone: 'America/New_York' }) : '--'}
               </td>
               <td>
                 <span className={`badge ${claim.status === 'pending' ? 'badge-yellow' : claim.status === 'approved' ? 'badge-green' : 'badge-red'} text-xs`}>

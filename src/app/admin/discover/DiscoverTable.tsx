@@ -101,7 +101,7 @@ export function DiscoverTable({ pendingPosts, allPosts }: Props) {
                       )}
                     </td>
                     <td className="px-4 py-3 text-gray-400 text-xs">
-                      {post.created_at ? new Date(post.created_at).toLocaleDateString('en-US') : ''}
+                      {post.created_at ? new Date(post.created_at).toLocaleDateString('en-US', { timeZone: 'America/New_York' }) : ''}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1">

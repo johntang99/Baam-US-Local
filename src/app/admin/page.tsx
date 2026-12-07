@@ -69,6 +69,19 @@ export default async function AdminDashboard({ searchParams }: Props) {
     .limit(5);
   const recentLeads = (rawLeads || []) as AnyRow[];
 
+  // Region names for the site header (county first, then towns)
+  const { data: rawRegions } = await supabase
+    .from('regions')
+    .select('name_en, type, sort_order')
+    .in('id', ctx.regionIds);
+  const regions = ((rawRegions || []) as AnyRow[]).sort(
+    (a, b) => Number(a.type !== 'county') - Number(b.type !== 'county') || (a.sort_order ?? 0) - (b.sort_order ?? 0),
+  );
+  const county = regions.find((r) => r.type === 'county')?.name_en;
+  const towns = regions.filter((r) => r.type !== 'county').map((r) => String(r.name_en).replace(/, NY$/, ''));
+  const regionLabel = [county, towns.length ? `${towns.length} towns` : null].filter(Boolean).join(' · ') || '—';
+  const regionTitle = towns.join(', ');
+
   const stats = [
     { label: 'Articles', value: articleCount || 0, icon: '📝', color: 'text-blue-600' },
     { label: 'Businesses', value: businessCount || 0, icon: '🏪', color: 'text-primary' },
@@ -89,7 +102,7 @@ export default async function AdminDashboard({ searchParams }: Props) {
           <p className="text-lg font-bold">{currentSiteName}</p>
         </div>
         <div className="flex items-center gap-4 text-sm text-gray-500">
-          <span>Region: {ctx.regionIds.join(', ')}</span>
+          <span title={regionTitle}>Region: {regionLabel}</span>
           <span>Language: {ctx.locale === 'zh' ? 'Chinese' : 'English'}</span>
         </div>
       </div>

@@ -76,7 +76,7 @@ export interface TableConfig {
 
 const defaultTableConfig: TableConfig = {
   headers: ['排名', '店名', '评分', '评价数', '电话', '地址', '推荐理由'],
-  localePathPrefix: '/zh',
+  localePathPrefix: '/en',
   businessPathPrefix: '/businesses/',
   placeholder: '待确认',
 };
